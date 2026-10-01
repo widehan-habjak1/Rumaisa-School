@@ -9,6 +9,7 @@ import {
   toneClasses,
 } from "../../../content/myPageContent.js";
 import { clearStoredStudent, getStoredStudent, saveStoredStudent, saveStoredStudentPhoto } from "../../../utils/authStorage.js";
+import { supabase } from "../../../utils/supabase.js";
 import { getStudentPhoto } from "../../../utils/studentPhoto.js";
 import {
   formatClassDate,
@@ -19,6 +20,7 @@ import {
 import { getTeacherData, subscribeTeacherDataChanges } from "../../../utils/teacherStorage.js";
 import ArrowIcon from "../../ui/ArrowIcon.jsx";
 import Icon from "../../ui/Icon.jsx";
+import NoticePopup from "../../ui/NoticePopup.jsx";
 
 const reminderKey = "rumaisa-reminder-settings";
 
@@ -139,7 +141,7 @@ const MyPageShell = () => {
 
     setProfile(nextProfile);
     saveStoredStudent(nextProfile);
-    setNotice("Profil siswa tersimpan. Navbar juga ikut diperbarui.");
+    setNotice("Profil Ananda sudah tersimpan 😊");
   };
 
   const handlePhotoUpload = (event) => {
@@ -157,17 +159,18 @@ const MyPageShell = () => {
         setProfile(nextProfile);
         setProfileDraft(nextProfile);
         setIsPhotoModalOpen(false);
-        setNotice("Foto profil berhasil diganti.");
+        setNotice("Foto profil berhasil diganti 📸");
       } catch {
         setIsPhotoModalOpen(false);
-        setNotice("Foto belum tersimpan. Coba gambar dengan ukuran file lebih kecil.");
+        setNotice("Foto profilnya keberatan. Coba gambar dengan ukuran file lebih kecil.");
       }
     };
 
     reader.readAsDataURL(file);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     clearStoredStudent();
     window.location.hash = "#/auth";
   };
@@ -251,11 +254,7 @@ const MyPageShell = () => {
           />
         </div>
 
-        {notice && (
-          <div className="rounded-[10px] border border-[#BDEBE7] bg-[#EFFFFD] px-5 py-4 text-sm font-extrabold text-[#26A69A]">
-            {notice}
-          </div>
-        )}
+        <NoticePopup notice={notice} onClose={() => setNotice("")} duration={2500} />
 
         {shouldShow("Beranda") && (
           <div className="grid gap-4 min-[820px]:grid-cols-2">
@@ -372,13 +371,13 @@ const MyPageShell = () => {
                       <div className="mt-4">
                         <ProgressBar percent={progressPercent} tone={material.tone} />
                       </div>
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-[8px] border bg-white px-4 py-2 text-sm font-extrabold ${tone.border} ${tone.text}`}>
+                      <div className="mt-4 flex flex-wrap items-center gap-3">
+                        <span className="rounded-[10px] border border-[#DDE6F0] bg-white px-4 py-2 text-sm font-extrabold text-[#596273]">
                           {isComplete ? "Selesai dinilai" : "Dinilai Ustadzah"}
                         </span>
                         {material.type === "file" && (
                           <button
-                            className={`rounded-[8px] border bg-white px-4 py-2 text-sm font-extrabold ${tone.border} ${tone.text}`}
+                            className="rounded-[10px] border border-[#1E88E5] bg-[#1E88E5] px-5 py-3 text-sm font-extrabold text-white shadow-[0_8px_18px_rgba(30,136,229,0.2)] transition hover:brightness-105 cursor-pointer"
                             type="button"
                             onClick={() => {
                               if (material.fileUrl) {
@@ -386,7 +385,7 @@ const MyPageShell = () => {
                                 return;
                               }
 
-                              setNotice("Eh bentar, aku lupa buku materinya dimana :) coba tanya ustadzahmu untuk buku materi.");
+                              setNotice("Eh bentar, lupa buku materinya dimana :) coba tanya ustadzahmu untuk buku materi.");
                             }}
                           >
                             Buka File

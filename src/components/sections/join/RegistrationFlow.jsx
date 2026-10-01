@@ -6,7 +6,7 @@ import {
   toneClasses,
 } from "../../../content/jadiAnakContent.js";
 import { studentProfile } from "../../../content/myPageContent.js";
-import { saveStoredAccount, saveStoredStudent } from "../../../utils/authStorage.js";
+import { supabase } from "../../../utils/supabase.js";
 import ArrowIcon from "../../ui/ArrowIcon.jsx";
 import Icon from "../../ui/Icon.jsx";
 
@@ -40,6 +40,7 @@ const RegistrationFlow = () => {
   const [activeStep, setActiveStep] = useState(0);
   const [form, setForm] = useState(emptyForm);
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const updateField = (field, value) => {
     const nextForm = { ...form, [field]: value };
@@ -95,7 +96,10 @@ const RegistrationFlow = () => {
     setMessage("");
   };
 
-  const submitRegistration = () => {
+  const submitRegistration = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setMessage("Mendaftarkan akun...");
     const registeredStudent = {
       ...studentProfile,
       name: form.childName,
@@ -110,18 +114,22 @@ const RegistrationFlow = () => {
       registration: form,
     };
 
-    const account = saveStoredAccount({ password: form.password, student: registeredStudent });
-    saveStoredStudent(account.student);
-    localStorage.setItem("rumaisa-registration-submitted", JSON.stringify({
-      ...form,
-      submittedAt: new Date().toISOString(),
-    }));
-    setActiveStep(3);
-    setMessage("Alhamdulillah, pendaftaran dan akun My Page tersimpan.");
+    try {
+      const registration = { ...registeredStudent.registration };
+      delete registration.password;
+      delete registration.confirmPassword;
+      const { error } = await supabase.auth.signUp({ email: form.parentEmail.trim(), password: form.password,
+        options: { data: { registration }, emailRedirectTo: `${location.origin}/#/auth` } });
+      if (error) throw error;
+      setForm((current) => ({ ...current, password: "", confirmPassword: "" }));
+      setActiveStep(3);
+      setMessage("Periksa email orang tua/wali untuk konfirmasi akun, lalu login. Jika sudah terdaftar, gunakan login atau reset password.");
+    } catch (error) { setMessage(error.message); }
+    finally { setSubmitting(false); }
   };
 
   const openMyPage = () => {
-    window.location.hash = "#/my-page";
+    window.location.hash = "#/auth";
   };
 
   const stepStatusClass = (index) => {
@@ -139,7 +147,7 @@ const RegistrationFlow = () => {
           <div className="grid gap-5 min-[700px]:grid-cols-2">
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Nama Lengkap Adik
-              <input className={fieldClass} placeholder="Contoh: Ahmad Zakiy" type="text" value={form.childName} onChange={(event) => updateField("childName", event.target.value)} />
+              <input className={fieldClass} placeholder="Contoh: Ahmad Zakiy" type="text" required value={form.childName} onChange={(event) => updateField("childName", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Nama Panggilan
@@ -147,7 +155,7 @@ const RegistrationFlow = () => {
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Tanggal Lahir
-              <input className={fieldClass} placeholder="Pilih tanggal lahir" type="date" value={form.birthDate} onChange={(event) => updateField("birthDate", event.target.value)} />
+              <input className={fieldClass} placeholder="Pilih tanggal lahir" type="date" required value={form.birthDate} onChange={(event) => updateField("birthDate", event.target.value)} />
             </label>
             <fieldset className="grid gap-3 text-sm font-extrabold text-[#2D3142]">
               <legend>Jenis Kelamin</legend>
@@ -171,7 +179,7 @@ const RegistrationFlow = () => {
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Pengalaman Belajar Al-Qur'an
-              <select className={fieldClass} value={form.experience} onChange={(event) => updateField("experience", event.target.value)}>
+              <select className={fieldClass} value={form.experience} required onChange={(event) => updateField("experience", event.target.value)}>
                 <option disabled value="">Pilih pengalaman</option>
                 <option>Baru mulai</option>
                 <option>Sudah Iqra'</option>
@@ -191,7 +199,7 @@ const RegistrationFlow = () => {
           <div className="grid gap-5 min-[700px]:grid-cols-2">
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Nama Orang Tua / Wali
-              <input className={fieldClass} placeholder="Contoh: Halimah" type="text" value={form.parentName} onChange={(event) => updateField("parentName", event.target.value)} />
+              <input className={fieldClass} placeholder="Contoh: Halimah" type="text" required value={form.parentName} onChange={(event) => updateField("parentName", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Hubungan dengan Adik
@@ -204,23 +212,23 @@ const RegistrationFlow = () => {
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Email Orang Tua / Wali
-              <input className={fieldClass} placeholder="ayahbunda@example.com" type="email" value={form.parentEmail} onChange={(event) => updateField("parentEmail", event.target.value)} />
+              <input className={fieldClass} placeholder="ayahbunda@example.com" type="email" required value={form.parentEmail} onChange={(event) => updateField("parentEmail", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Email Siswa
-              <input className={fieldClass} placeholder="adik@example.com" type="email" value={form.studentEmail} onChange={(event) => updateField("studentEmail", event.target.value)} />
+              <input className={fieldClass} placeholder="adik@example.com" type="email" required value={form.studentEmail} onChange={(event) => updateField("studentEmail", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Nomor WhatsApp
-              <input className={fieldClass} placeholder="+82 atau +62" type="tel" value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
+              <input className={fieldClass} placeholder="+82 atau +62" type="tel" required value={form.phone} onChange={(event) => updateField("phone", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Password My Page
-              <input className={fieldClass} placeholder="Minimal 6 karakter" type="password" value={form.password} onChange={(event) => updateField("password", event.target.value)} />
+              <input className={fieldClass} placeholder="Minimal 6 karakter" type="password" required value={form.password} onChange={(event) => updateField("password", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142]">
               Ulangi Password
-              <input className={fieldClass} placeholder="Tulis ulang password" type="password" value={form.confirmPassword} onChange={(event) => updateField("confirmPassword", event.target.value)} />
+              <input className={fieldClass} placeholder="Tulis ulang password" type="password" required value={form.confirmPassword} onChange={(event) => updateField("confirmPassword", event.target.value)} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[#2D3142] min-[700px]:col-span-2">
               Catatan Tambahan

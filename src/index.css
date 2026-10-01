@@ -21,6 +21,58 @@ body {
   background: #ffffff;
 }
 
+.mobile-menu-toggle { display: none; }
+.grid > *, .flex > * { min-width: 0; }
+main p, main h1, main h2, main h3, main a { overflow-wrap: anywhere; }
+
+@media (max-width: 1279px) {
+  header[data-mobile-menu] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+  }
+  header[data-mobile-menu] > a:last-child { grid-column: 2; grid-row: 1; }
+  .mobile-menu-toggle {
+    display: grid;
+    place-items: center;
+    grid-column: 3;
+    grid-row: 1;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #DDE6F0;
+    border-radius: 8px;
+    color: #0B1B4D;
+  }
+  header[data-mobile-menu] > nav {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    max-height: 65svh;
+    overflow-y: auto;
+  }
+  header[data-mobile-menu="open"] > nav { display: flex; }
+  header[data-mobile-menu] nav > a { min-height: 44px; padding: 10px 0; white-space: normal; }
+}
+
+@media (max-width: 639px) {
+  main h1 { font-size: 32px; line-height: 1.2; }
+  main h1 > span { font-size: 28px; line-height: 1.2; }
+  main h2 { font-size: 24px; line-height: 1.3; }
+  main input:not([type="checkbox"]):not([type="radio"]), main select, main textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  #beranda { padding: 24px 16px; }
+  #beranda > div { padding: 36px 16px; min-height: 0; }
+  #beranda img[aria-hidden="true"] { opacity: 0.25; }
+  main button, main a { touch-action: manipulation; }
+  main [role="dialog"] { max-height: 90svh; overflow-y: auto; }
+}
+
 @keyframes scroll-reveal-in {
   from {
     opacity: 0;

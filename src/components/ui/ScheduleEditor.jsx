@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { dateKey, formatClassDate, getUpcomingClassDates } from "../../utils/classSchedule.js";
 import { getTeacherData, saveTeacherData } from "../../utils/teacherStorage.js";
+import NoticePopup from "./NoticePopup.jsx";
 
 const empty = { title: "", date: "", start: "10:00", end: "12:00", location: "Masjid Al-Falah Seoul", originalDate: "", cancelled: false };
 const input = "w-full rounded-[8px] border border-[#DDE6F0] bg-white p-3 text-sm";
@@ -38,7 +39,7 @@ export default function ScheduleEditor() {
       {draft.originalDate && <label className="flex items-center gap-2"><input type="checkbox" checked={draft.cancelled} onChange={(event) => setDraft({ ...draft, cancelled: event.target.checked })} />Batalkan pertemuan ini</label>}
       <div className="flex gap-3 sm:col-span-2"><button className="rounded-[8px] bg-[#1E88E5] px-5 py-3 font-bold text-white">Simpan Jadwal</button><button type="button" className="px-4" onClick={() => setDraft(empty)}>Event Baru</button></div>
     </form>
-    {notice && <p role="status" className="mt-4">{notice}</p>}
+    <NoticePopup notice={notice} onClose={() => setNotice("")} />
     <div className="mt-6 divide-y divide-[#DDEAF6]">
       {getUpcomingClassDates(new Date(), 8, schedule).map((date) => <div key={date.toISOString()} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><strong>{date.title}</strong><p>{formatClassDate(date)} · {date.time}</p><p className="text-sm text-[#596273]">{date.location}</p></div><button type="button" className="font-bold text-[#1E88E5]" onClick={() => edit(date)}>Edit Pertemuan</button></div>)}
     </div>

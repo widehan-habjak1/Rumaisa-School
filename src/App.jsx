@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import AuthPage from "./pages/AuthPage.jsx";
+import AuthPage from "./pages/CloudAuth.jsx";
+import CloudGate from "./components/ui/CloudGate.jsx";
+import { supabase } from "./utils/supabase.js";
 import Beranda from "./pages/Beranda.jsx";
 import JadiAnak from "./pages/JadiAnak.jsx";
 import Kelas from "./pages/Kelas.jsx";
@@ -39,12 +41,22 @@ const App = () => {
   }, []);
 
   useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        sessionStorage.setItem("rumaisa-recovery", "true");
+        window.location.hash = "#/auth";
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [path]);
 
   return (
     <>
-      <Page key={`page:${path}`} />
+      {path === "/teacher" || path === "/my-page" ? <CloudGate key={`page:${path}`} teacher={path === "/teacher"}><Page /></CloudGate> : <Page key={`page:${path}`} />}
       <ScrollAnimations key={`animation:${path}`} />
     </>
   );

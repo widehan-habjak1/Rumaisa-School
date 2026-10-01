@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RiMenuLine, RiCloseLine } from "@remixicon/react";
 import logo from "../../assets/rs_logo.png";
 import { navItems } from "../../content/berandaContent.js";
 import { getStoredStudent, subscribeAuthChanges } from "../../utils/authStorage.js";
@@ -21,6 +22,7 @@ const Navbar = ({ surface = "white" }) => {
   const surfaceClass = navbarSurfaceClasses[surface] ?? navbarSurfaceClasses.white;
   const [currentPath, setCurrentPath] = useState(window.location.hash || "#/");
   const [student, setStudent] = useState(getStoredStudent);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleHashChange = () => setCurrentPath(window.location.hash || "#/");
@@ -36,6 +38,8 @@ const Navbar = ({ surface = "white" }) => {
     <header
       className={`sticky top-0 z-20 mx-auto grid w-full grid-cols-[auto_auto] items-start justify-between gap-6 px-5 py-5 font-['Poppins',ui-sans-serif] backdrop-blur-[18px] sm:px-8 min-[920px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[920px]:items-center min-[920px]:px-[clamp(40px,7vw,96px)] ${surfaceClass}`}
       aria-label="Navigasi utama"
+      data-mobile-menu={menuOpen ? "open" : "closed"}
+      onKeyDown={(event) => { if (event.key === "Escape") setMenuOpen(false); }}
     >
       <a
         className="flex items-center gap-2.5 whitespace-nowrap font-extrabold text-[#0B1B4D] no-underline"
@@ -45,7 +49,8 @@ const Navbar = ({ surface = "white" }) => {
         <img className="h-[58px] w-[58px] object-contain" src={logo} alt="Rumaisa School" />
       </a>
 
-      <nav className="order-3 col-span-2 flex w-full gap-3 overflow-x-auto pb-1 min-[920px]:order-none min-[920px]:col-span-1 min-[920px]:justify-center min-[920px]:gap-[clamp(18px,2vw,32px)]">
+      <button type="button" className="mobile-menu-toggle" aria-label={menuOpen ? "Tutup menu" : "Buka menu"} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <RiCloseLine size={24} /> : <RiMenuLine size={24} />}</button>
+      <nav id="main-navigation" onClick={() => setMenuOpen(false)} className="order-3 col-span-2 flex w-full gap-3 overflow-x-auto pb-1 min-[920px]:order-none min-[920px]:col-span-1 min-[920px]:justify-center min-[920px]:gap-[clamp(18px,2vw,32px)]">
         {navItems.map((item) => (
           <a
             className={`group relative inline-flex items-center gap-1.5 whitespace-nowrap pb-2 text-[15px] font-semibold no-underline transition ${

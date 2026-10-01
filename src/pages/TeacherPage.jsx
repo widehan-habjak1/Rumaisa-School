@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ScheduleEditor from "../components/ui/ScheduleEditor.jsx";
+import NoticePopup from "../components/ui/NoticePopup.jsx";
 import Footer from "../components/layout/Footer.jsx";
 import Navbar from "../components/layout/Navbar.jsx";
-import ArrowIcon from "../components/ui/ArrowIcon.jsx";
-import { getStoredStudentRecords } from "../utils/authStorage.js";
-import { getTeacherData, saveTeacherData, teacherPin } from "../utils/teacherStorage.js";
+import { loadStudents, studentFromRow, supabase } from "../utils/supabase.js";
+import { getTeacherData, saveTeacherData } from "../utils/teacherStorage.js";
 
 const fieldClass =
   "w-full rounded-[8px] border border-[#DDE6F0] bg-white px-4 py-3 text-sm font-semibold text-[#0B1B4D] outline-none transition placeholder:text-[#A2AABD] focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10";
@@ -25,7 +25,7 @@ const displayValue = (value) => {
 const formatDateTime = (value) => {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = new Date(value);``
   if (Number.isNaN(date.getTime())) return value;
 
   return new Intl.DateTimeFormat("id-ID", {
@@ -36,10 +36,9 @@ const formatDateTime = (value) => {
 
 const getRecordKey = (record, index) => record.id || record.student?.id || record.emails?.[0] || `student-${index}`;
 
-const StudentRecordCard = ({ index, isPasswordVisible, onTogglePassword, record }) => {
+const StudentRecordCard = ({ isPasswordResetting, onRequestPasswordReset, record }) => {
   const student = record.student || {};
   const registration = student.registration || {};
-  const password = record.password || registration.password || "";
   const profileRows = [
     ["Nama lengkap", student.name || registration.childName],
     ["Nama panggilan", student.nickname || registration.nickname],
@@ -107,17 +106,15 @@ const StudentRecordCard = ({ index, isPasswordVisible, onTogglePassword, record 
           ))}
           <div className="rounded-[8px] bg-[#F6F9FC] p-3">
             <p className="m-0 text-[11px] font-extrabold uppercase text-[#596273]">Password</p>
-            <div className="mt-1 flex flex-wrap items-center gap-3">
-              <p className="m-0 break-all text-sm font-bold text-[#0B1B4D]">
-                {password ? (isPasswordVisible ? password : "********") : "Belum tersimpan"}
-              </p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+              <p className="m-0 break-all text-sm font-bold text-[#0B1B4D]">Dikelola Database Internal</p>
               <button
                 className="rounded-[8px] border border-[#DDE6F0] bg-white px-3 py-2 text-xs font-extrabold text-[#1E88E5] disabled:cursor-not-allowed disabled:text-[#A2AABD]"
-                disabled={!password}
+                disabled={isPasswordResetting || !student.parentEmail}
                 type="button"
-                onClick={() => onTogglePassword(index)}
+                onClick={() => onRequestPasswordReset(student.parentEmail)}
               >
-                {isPasswordVisible ? "Sembunyikan" : "Lihat"}
+                {isPasswordResetting ? "Mengirim..." : "Reset Password Siswa"}
               </button>
             </div>
           </div>
@@ -128,8 +125,6 @@ const StudentRecordCard = ({ index, isPasswordVisible, onTogglePassword, record 
 };
 
 const TeacherPage = () => {
-  const [pin, setPin] = useState("");
-  const [isUnlocked, setIsUnlocked] = useState(() => localStorage.getItem("rumaisa-teacher-unlocked") === "true");
   const [activeTab, setActiveTab] = useState("Pengumuman");
   const [selectedClass, setSelectedClass] = useState("Kelas Tengah");
   const [teacherData, setTeacherData] = useState(getTeacherData);
@@ -137,8 +132,18 @@ const TeacherPage = () => {
   const noticeTimer = useRef(null);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [studentRefreshKey, setStudentRefreshKey] = useState(0);
-  const [visiblePasswords, setVisiblePasswords] = useState({});
-  const studentRecords = useMemo(() => getStoredStudentRecords(), [activeTab, studentRefreshKey]);
+  const [passwordResetEmail, setPasswordResetEmail] = useState("");
+  const [studentRecords, setStudentRecords] = useState([]);
+  const [studentError, setStudentError] = useState("");
+  const [studentsLoading, setStudentsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    loadStudents().then((rows) => {
+      if (active) { setStudentRecords(rows.map((row) => ({ id: row.id, student: studentFromRow(row), emails: [row.parent_email], updatedAt: row.created_at, sources: ["Akun terdaftar"] }))); setStudentError(""); }
+    }).catch((error) => { if (active) setStudentError(error.message); })
+      .finally(() => { if (active) setStudentsLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, studentRefreshKey]);
 
   const persistData = (nextData, successText = "Tersimpan") => {
     nextData = { ...nextData, schedule: getTeacherData().schedule ?? [] };
@@ -147,19 +152,6 @@ const TeacherPage = () => {
     setNotice(successText);
     window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(""), 1500);
-  };
-
-  const handleUnlock = (event) => {
-    event.preventDefault();
-
-    if (pin !== teacherPin) {
-      setNotice("PIN belum cocok. Hanya Allah yang maha tahu.");
-      return;
-    }
-
-    localStorage.setItem("rumaisa-teacher-unlocked", "true");
-    setIsUnlocked(true);
-    setNotice("");
   };
 
   const updateAnnouncement = (index, field, value) => {
@@ -277,39 +269,49 @@ const TeacherPage = () => {
     persistData({ ...teacherData, learningProgress: nextProgress });
   };
 
-  const togglePasswordVisibility = (index) => {
-    setVisiblePasswords((currentPasswords) => ({
-      ...currentPasswords,
-      [index]: !currentPasswords[index],
-    }));
+  const addProgress = () => {
+    persistData({
+      ...teacherData,
+      learningProgress: [
+        ...teacherData.learningProgress,
+        {
+          label: "",
+          value: "",
+          percent: "",
+          tone: "blue",
+        },
+      ],
+    });
   };
 
-  if (!isUnlocked) {
-    return (
-      <main className="min-h-svh overflow-hidden bg-[#EAF5FF]">
-        <Navbar surface="blue" />
-        <section className="mx-auto grid w-full px-5 py-16 font-['Poppins',ui-sans-serif] text-[#0B1B4D] sm:px-8 min-[920px]:px-[clamp(40px,7vw,96px)]">
-          <form className="rounded-[10px] border border-[#DDEAF6] bg-white p-7 shadow-[0_18px_44px_rgba(11,27,77,0.08)]" onSubmit={handleUnlock}>
-            <p className="m-0 text-sm font-extrabold uppercase text-[#26A69A]">Teacher Access</p>
-            <h1 className="mt-3 mb-3 text-[clamp(2rem,4vw,3.4rem)] font-extrabold leading-tight">Teacher Page Rumaisa</h1>
-            <p className="m-0 max-w-[540px] text-sm font-semibold leading-[1.8] text-[#596273]">
-              Masuk dengan PIN pengajar untuk mengatur pengumuman, materi, dan perkembangan siswa.
-            </p>
-            <label className="mt-7 grid gap-2 text-sm font-extrabold">
-              PIN Pengajar
-              <input className={fieldClass} placeholder="Masukkan PIN" type="password" value={pin} onChange={(event) => setPin(event.target.value)} />
-            </label>
-            {notice && <p className="mt-4 rounded-[8px] border border-[#F8C9DA] bg-[#FFF7FA] px-4 py-3 text-sm font-extrabold text-[#D95786]">{notice}</p>}
-            <button className="mt-6 inline-flex items-center gap-2 rounded-[10px] bg-[#1E88E5] px-6 py-3 text-sm font-extrabold text-white" type="submit">
-              Masuk Teacher Page
-              <ArrowIcon />
-            </button>
-          </form>
-        </section>
-        <Footer />
-      </main>
-    );
-  }
+  const deleteProgress = (index) => {
+    persistData({
+      ...teacherData,
+      learningProgress: teacherData.learningProgress.filter((_, itemIndex) => itemIndex !== index),
+    });
+  };
+
+  const requestPasswordReset = async (email) => {
+    if (!email) {
+      setNotice("Email orang tua untuk akun ini belum tersedia.");
+      return;
+    }
+
+    setPasswordResetEmail(email);
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/#/auth`,
+      });
+
+      if (error) throw error;
+      setNotice(`Link reset password sudah dikirim ke ${email}.`);
+    } catch (error) {
+      setNotice(`Link reset password gagal dikirim: ${error.message}`);
+    } finally {
+      setPasswordResetEmail("");
+    }
+  };
 
   return (
     <main className="min-h-svh overflow-hidden bg-[#EAF5FF]">
@@ -324,15 +326,14 @@ const TeacherPage = () => {
             className="rounded-[8px] border border-[#DDE6F0] bg-white px-4 py-3 text-sm font-extrabold text-[#596273]"
             type="button"
             onClick={() => {
-              localStorage.removeItem("rumaisa-teacher-unlocked");
-              setIsUnlocked(false);
+              supabase.auth.signOut().then(() => { window.location.hash = "#/auth"; });
             }}
           >
             Logout Teacher
           </button>
         </div>
 
-        <p role="status" className="mb-2 min-h-5 text-right text-xs font-medium text-[#208E83]">{notice}</p>
+        <NoticePopup notice={notice} onClose={() => setNotice("")} duration={1500} />
 
         <div className="mb-6 flex flex-wrap gap-2 rounded-[10px] bg-white p-2 shadow-[0_14px_32px_rgba(11,27,77,0.055)]">
           {["Pengumuman", "Jadwal", "Materi", "Progress", "Siswa"].map((tab) => (
@@ -416,14 +417,18 @@ const TeacherPage = () => {
 
         {activeTab === "Progress" && (
           <section className="rounded-[10px] border border-[#DDEAF6] bg-white p-6 shadow-[0_14px_32px_rgba(11,27,77,0.055)]">
-            <h2 className="m-0 text-2xl font-extrabold">Perkembangan Materi</h2>
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <h2 className="m-0 text-2xl font-extrabold">Perkembangan Materi</h2>
+              <button className="rounded-[8px] bg-[#26A69A] px-4 py-2 text-sm font-extrabold text-white" type="button" onClick={addProgress}>Tambah Progress</button>
+            </div>
             <div className="mt-5 grid gap-4 min-[760px]:grid-cols-3">
               {teacherData.learningProgress.map((item, index) => (
-                <article className="grid gap-3 rounded-[10px] bg-[#F6F9FC] p-4" key={item.label}>
+                <article className="grid gap-3 rounded-[10px] bg-[#F6F9FC] p-4" key={`${item.label || "progress"}-${index}`}>
                   <input className={fieldClass} placeholder="Contoh: Hafalan" value={item.label} onChange={(event) => updateProgress(index, "label", event.target.value)} />
                   <input className={fieldClass} placeholder="Contoh: 5 Surat" value={item.value} onChange={(event) => updateProgress(index, "value", event.target.value)} />
                   <input className={fieldClass} max="100" min="0" placeholder="Contoh: 80" type="number" value={item.percent} onChange={(event) => updateProgress(index, "percent", event.target.value)} />
                   <select className={fieldClass} value={item.tone} onChange={(event) => updateProgress(index, "tone", event.target.value)}>{toneOptions.map((tone) => <option key={tone}>{tone}</option>)}</select>
+                  <button className="justify-self-start rounded-[8px] border border-[#F8C9DA] bg-white px-4 py-2 text-sm font-extrabold text-[#D95786]" type="button" onClick={() => deleteProgress(index)}>Hapus Progress</button>
                 </article>
               ))}
             </div>
@@ -436,7 +441,7 @@ const TeacherPage = () => {
               <div>
                 <h2 className="m-0 text-2xl font-extrabold">Siswa Terdaftar</h2>
                 <p className="mt-2 mb-0 text-sm font-semibold text-[#596273]">
-                  Terbaca {studentRecords.length} data dari akun, session, atau pendaftaran terakhir di browser ini.
+                  {studentRecords.length} siswa terdaftar.
                 </p>
               </div>
               <button
@@ -444,7 +449,7 @@ const TeacherPage = () => {
                 type="button"
                 onClick={() => {
                   setStudentRefreshKey((currentKey) => currentKey + 1);
-                  setNotice("Data siswa lokal dibaca ulang.");
+                  setStudentsLoading(true);
                 }}
               >
                 Refresh Data
@@ -452,22 +457,21 @@ const TeacherPage = () => {
             </div>
 
             <p className="mt-5 mb-0 rounded-[10px] border border-[#B3E5FC] bg-[#EEF6FF] p-4 text-sm font-semibold leading-[1.7] text-[#596273]">
-              Catatan MVP: data beta test saat ini masih tersimpan di browser dan domain masing-masing. Akun yang dibuat di perangkat tim atau port lain belum otomatis masuk ke sini sampai nanti dipindah ke database pusat.
+              {studentsLoading ? "Memuat data siswa..." : studentError || "Data pendaftaran dari seluruh perangkat."}
             </p>
 
             <div className="mt-5 grid gap-4">
               {studentRecords.map((record, index) => (
                 <StudentRecordCard
-                  index={index}
-                  isPasswordVisible={Boolean(visiblePasswords[index])}
+                  isPasswordResetting={passwordResetEmail === record.student?.parentEmail}
                   key={getRecordKey(record, index)}
+                  onRequestPasswordReset={requestPasswordReset}
                   record={record}
-                  onTogglePassword={togglePasswordVisibility}
                 />
               ))}
-              {!studentRecords.length && (
+              {!studentsLoading && !studentError && !studentRecords.length && (
                 <p className="m-0 rounded-[10px] bg-[#F6F9FC] p-4 text-sm font-semibold text-[#596273]">
-                  Belum ada akun siswa yang daftar di browser/domain ini.
+                  Belum ada siswa terdaftar di database.
                 </p>
               )}
             </div>

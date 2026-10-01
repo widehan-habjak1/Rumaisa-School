@@ -2,6 +2,7 @@ import { useState } from "react";
 import Footer from "../components/layout/Footer.jsx";
 import Navbar from "../components/layout/Navbar.jsx";
 import ArrowIcon from "../components/ui/ArrowIcon.jsx";
+import NoticePopup from "../components/ui/NoticePopup.jsx";
 import {
   loginStoredAccount,
   updateStoredAccountPassword,
@@ -192,7 +193,7 @@ const AuthPage = () => {
 
               <div className="grid gap-4">
                 <label className="grid gap-2 text-sm font-extrabold">
-                  Email Akun
+                  Email Akun (Orang Tua)
                   <input
                     className={fieldClass}
                     placeholder="Email orang tua/wali atau siswa"
@@ -213,17 +214,6 @@ const AuthPage = () => {
                 </label>
               </div>
             </>
-          )}
-
-          {notice.text && (
-            <p className={`mt-5 rounded-[8px] border px-4 py-3 text-sm font-extrabold ${
-              notice.type === "error"
-                ? "border-[#F8C9DA] bg-[#FFF7FA] text-[#D95786]"
-                : "border-[#BDEBE7] bg-[#EFFFFD] text-[#26A69A]"
-            }`}
-            >
-              {notice.text}
-            </p>
           )}
 
           <button
@@ -247,6 +237,7 @@ const AuthPage = () => {
         </form>
       </section>
 
+      <NoticePopup notice={notice} onClose={() => setNotice({ type: "info", text: "" })} />
       <Footer />
     </main>
   );

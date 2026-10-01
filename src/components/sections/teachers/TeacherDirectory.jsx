@@ -47,7 +47,7 @@ const TeacherDirectory = () => {
         ))}
       </div>
 
-      <div className="mt-7 grid justify-center gap-5 min-[620px]:grid-cols-[repeat(2,minmax(240px,260px))] min-[1080px]:grid-cols-[repeat(4,minmax(240px,260px))]">
+      <div className="mt-7 grid grid-cols-1 justify-center gap-5 min-[620px]:grid-cols-2 min-[1080px]:grid-cols-4">
         {visibleTeachers.map((teacher) => {
           const tone = toneClasses[teacher.tone];
 
